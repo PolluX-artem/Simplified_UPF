@@ -17,7 +17,6 @@ public:
     void on_usage_report(seid_t seid, const UrrReport& report) override {
         std::cout << "  Usage Report  SEID=" << seid
                   << " URR=" << report.urr_id
-                  << " packets=" << report.total_packets
                   << " total=" << report.total_octets
                   << " UL=" << report.uplink_octets
                   << " DL=" << report.downlink_octets;

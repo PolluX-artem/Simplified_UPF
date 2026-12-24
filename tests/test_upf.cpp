@@ -110,7 +110,7 @@ void test_shared_urr_and_drop() {
     assert(f.smf.reports.size() == 1);
     const auto& first = f.smf.reports.front();
     assert(first.volume_threshold_reached && !first.volume_quota_reached);
-    assert(first.total_octets == 64 && first.total_packets == 2);
+    assert(first.total_octets == 64);
     assert(first.uplink_octets == 32 && first.downlink_octets == 32);
 
     packet = f.ul;
@@ -118,7 +118,8 @@ void test_shared_urr_and_drop() {
     assert(f.smf.reports.size() == 2);
     const auto& second = f.smf.reports.back();
     assert(second.volume_quota_reached && !second.volume_threshold_reached);
-    assert(second.total_octets == 96 && second.total_packets == 3);
+    assert(second.total_octets == 32);
+    assert(second.uplink_octets == 32 && second.downlink_octets == 0);
 
     packet = f.dl;
     assert(f.upf.handle_dl_packet(packet) == action_e::DROP);
@@ -126,7 +127,7 @@ void test_shared_urr_and_drop() {
     packet = f.ul;
     assert(f.upf.handle_ul_packet(packet) == action_e::DROP);
     assert(packet.empty());
-    assert(f.smf.reports.size() == 2 && f.usage().total_packets == 3);
+    assert(f.smf.reports.size() == 2 && f.usage().total_octets == 96);
 }
 
 void test_quota_forward_and_combined_triggers() {
@@ -137,6 +138,7 @@ void test_quota_forward_and_combined_triggers() {
     assert(f.smf.reports.size() == 1);
     assert(f.smf.reports[0].volume_quota_reached);
     assert(f.smf.reports[0].volume_threshold_reached);
+    assert(f.smf.reports[0].downlink_octets == 32);
 
     packet = f.dl;
     interface_e destination = interface_e::ACCESS;
@@ -146,6 +148,7 @@ void test_quota_forward_and_combined_triggers() {
     assert(f.smf.reports.size() == 2);
     assert(!f.smf.reports[1].volume_quota_reached);
     assert(f.smf.reports[1].volume_threshold_reached);
+    assert(f.smf.reports[1].downlink_octets == 32);
     assert(f.usage().downlink_octets == 64);
 }
 
@@ -166,7 +169,7 @@ void test_quota_buffer_and_nocp() {
     assert(f.upf.handle_dl_packet(packet) == action_e::DROP);
     assert(f.session->buffers.at(6).size() == 1);
     assert(f.smf.dl_pdr_ids.size() == 1 && f.smf.reports.size() == 1);
-    assert(f.usage().total_octets == 32 && f.usage().total_packets == 1);
+    assert(f.usage().total_octets == 32);
 }
 
 void test_drop_and_buffer_without_usage() {
@@ -186,7 +189,7 @@ void test_drop_and_buffer_without_usage() {
     packet = f.dl;
     assert(f.upf.handle_dl_packet(packet) == action_e::BUFF);
     assert(f.smf.dl_pdr_ids.empty() && f.smf.reports.empty());
-    assert(f.usage().total_packets == 0 && f.usage().total_octets == 0);
+    assert(f.usage().total_octets == 0);
 }
 
 void test_optional_urr_and_smf() {
@@ -195,14 +198,14 @@ void test_optional_urr_and_smf() {
     f.session->pdrs.at(1).urr_id.reset();
     auto packet = f.ul;
     assert(upf.handle_ul_packet(packet) == action_e::FORW);
-    assert(f.usage().total_packets == 0);
+    assert(f.usage().total_octets == 0);
 
     f.session->urrs.at(7) = {7, false, true, 32, 0, std::nullopt};
     packet = f.dl;
     assert(upf.handle_dl_packet(packet) == action_e::FORW);
     packet = f.dl;
     assert(upf.handle_dl_packet(packet) == action_e::DROP);
-    assert(f.usage().total_packets == 1);
+    assert(f.usage().total_octets == 32);
 }
 
 void test_lookup_errors() {
@@ -263,7 +266,7 @@ void test_rule_errors() {
     check(BAR_NOT_FOUND);
     f.session->fars.at(3).bar_id.reset();
     check(BAR_ID_MISSING);
-    assert(f.usage().total_packets == 0);
+    assert(f.usage().total_octets == 0);
 
     pdr_rule.urr_id = 99;
     check(URR_NOT_FOUND);

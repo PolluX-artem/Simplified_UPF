@@ -11,8 +11,8 @@ struct UrrState {
     uint64_t total_octets{};
     uint64_t uplink_octets{};
     uint64_t downlink_octets{};
-    uint64_t last_reported_octets{};
-    uint64_t total_packets{};
+    uint64_t reported_uplink_octets{};
+    uint64_t reported_downlink_octets{};
     bool quota_reported{};
 };
 
@@ -27,7 +27,6 @@ struct UrrReport {
     uint64_t total_octets;
     uint64_t uplink_octets;
     uint64_t downlink_octets;
-    uint64_t total_packets{};
     bool volume_threshold_reached{};
     bool volume_quota_reached{};
 };

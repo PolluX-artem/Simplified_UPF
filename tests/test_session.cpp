@@ -71,7 +71,7 @@ void test_urr_reports() {
     auto report = session.create_urr_report(1);
     assert(report && report->volume_threshold_reached);
     assert(!report->volume_quota_reached);
-    assert(report->total_packets == 2 && report->total_octets == 100);
+    assert(report->total_octets == 100);
     assert(report->uplink_octets == 60 && report->downlink_octets == 40);
     assert(!session.create_urr_report(1));
 
@@ -79,14 +79,39 @@ void test_urr_reports() {
     report = session.create_urr_report(1);
     assert(report && !report->volume_threshold_reached);
     assert(report->volume_quota_reached);
+    assert(report->total_octets == 50);
+    assert(report->uplink_octets == 50 && report->downlink_octets == 0);
     assert(!session.create_urr_report(1));
 
     assert(session.add_urr_usage(1, 55, false));
     report = session.create_urr_report(1);
     assert(report && report->volume_threshold_reached);
     assert(!report->volume_quota_reached);
-    assert(report->total_packets == 4 && report->total_octets == 205);
+    assert(report->total_octets == 55);
+    assert(report->uplink_octets == 0 && report->downlink_octets == 55);
     assert(session.check_urr_limits(1)->volume_quota_reached);
+}
+
+void test_urr_threshold_crossing() {
+    Session session{};
+    session.urrs[1] = {1, true, false, 0, 3, std::nullopt};
+    session.urr_states[1] = {};
+
+    assert(session.add_urr_usage(1, 2, true));
+    assert(!session.create_urr_report(1));
+
+    assert(session.add_urr_usage(1, 2, false));
+    auto first = session.create_urr_report(1);
+    assert(first && first->volume_threshold_reached);
+    assert(first->total_octets == 4);
+    assert(first->uplink_octets == 2 && first->downlink_octets == 2);
+
+    assert(session.add_urr_usage(1, 2, true));
+    auto second = session.create_urr_report(1);
+    assert(second && second->volume_threshold_reached);
+    assert(second->total_octets == 2);
+    assert(second->uplink_octets == 2 && second->downlink_octets == 0);
+    assert(!session.create_urr_report(1));
 }
 
 } // namespace
@@ -95,4 +120,5 @@ int main() {
     test_session_lifetime();
     test_pdr_matching();
     test_urr_reports();
+    test_urr_threshold_crossing();
 }

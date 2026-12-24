@@ -36,7 +36,6 @@ bool Session::add_urr_usage(
 
     auto& state = it->second;
 
-    ++state.total_packets;
     state.total_octets += octets;
 
     if (uplink) {
@@ -61,11 +60,13 @@ Session::check_urr_limits(uint32_t urr_id) {
     const urr& rule = urr_it->second;
     const auto& state = state_it->second;
 
+    const uint64_t reported_octets =
+        state.reported_uplink_octets + state.reported_downlink_octets;
+
     const bool threshold_reached =
-        rule.volume_threshold_enabled &&
-        state.total_octets >= state.last_reported_octets &&
-        state.total_octets - state.last_reported_octets >=
-            rule.volume_threshold;
+        rule.volume_threshold_enabled && rule.volume_threshold > 0 &&
+        state.total_octets / rule.volume_threshold >
+            reported_octets / rule.volume_threshold;
 
     const bool quota_reached =
         rule.volume_quota_enabled &&
@@ -102,19 +103,20 @@ Session::create_urr_report(uint32_t urr_id) {
         return std::nullopt;
     }
 
+    const uint64_t uplink = state.uplink_octets - state.reported_uplink_octets;
+    const uint64_t downlink = state.downlink_octets - state.reported_downlink_octets;
+
     UrrReport report{
         urr_id,
-        state.total_octets,
-        state.uplink_octets,
-        state.downlink_octets,
-        state.total_packets,
+        uplink + downlink,
+        uplink,
+        downlink,
         check->volume_threshold_reached,
         report_quota
     };
 
-    if (check->volume_threshold_reached) {
-        state.last_reported_octets = state.total_octets;
-    }
+    state.reported_uplink_octets = state.uplink_octets;
+    state.reported_downlink_octets = state.downlink_octets;
 
     if (report_quota) {
         state.quota_reported = true;
